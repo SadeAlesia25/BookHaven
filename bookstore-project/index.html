@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Store</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="index.js"></script>
+</head>
+<body>
+  <header class="bg-blue-600 text-white p-4">
+    <h1 class="text-center text-2xl">Book Store</h1>
+  </header>
+
+  <main class="p-4">
+    <!-- Section for Adding a New Book -->
+    <section>
+      <h2 class="text-xl mb-4">Add a New Book</h2>
+      <form id="book-form" class="mb-6">
+        <div class="mb-4">
+          <label for="book-title" class="block mb-2">Book Title</label>
+          <input type="text" id="book-title" class="border p-2 w-full" placeholder="Enter book title" required>
+        </div>
+        <div class="mb-4">
+          <label for="book-author" class="block mb-2">Author</label>
+          <input type="text" id="book-author" class="border p-2 w-full" placeholder="Enter author name" required>
+        </div>
+        <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Add Book</button>
+      </form>
+    </section>
+
+    <!-- Section for Displaying Books -->
+    <section>
+      <h2 class="text-xl mb-4">Books</h2>
+      <div id="books-container" class="grid gap-4"></div>
+    </section>
+  </main>
+
+  <!-- Loading Overlay -->
+  <div id="loading" class="hidden fixed top-0 left-0 w-full h-full bg-gray-800 bg-opacity-50 flex items-center justify-center">
+    <p class="text-white text-xl">Loading...</p>
+  </div>
+
+  <script>
+    // API Configuration
+    const API_URL = "https://bookstore-api-six.vercel.app";
+
+    // Fetch Books
+    const fetchBooks = async () => {
+      try {
+        showLoading();
+        const response = await fetch(`${API_URL}/books`);
+        if (!response.ok) throw new Error("Failed to fetch books");
+        const books = await response.json();
+        renderBooks(books);
+      } catch (error) {
+        console.error("Error fetching books:", error);
+        showToast("Failed to fetch books", "error");
+      } finally {
+        hideLoading();
+      }
+    };
+
+    // Render Books
+    const renderBooks = (books) => {
+      const booksContainer = document.getElementById("books-container");
+      booksContainer.innerHTML = ""; // Clear existing books
+
+      if (books.length === 0) {
+        booksContainer.innerHTML = "<p>No books available.</p>";
+        return;
+      }
+
+      books.forEach((book) => {
+        const bookElement = document.createElement("div");
+        bookElement.classList.add("book-item", "p-4", "border", "rounded", "mb-4", "shadow");
+
+        bookElement.innerHTML = `
+          <h3 class="text-lg font-bold">${book.title}</h3>
+          <p class="text-sm text-gray-600">Author: ${book.author}</p>
+          <button class="delete-btn bg-red-500 text-white px-4 py-2 rounded mt-2" data-id="${book.id}">
+            Delete
+          </button>
+        `;
+
+        booksContainer.appendChild(bookElement);
+      });
+
+      // Attach delete event listeners
+      document.querySelectorAll(".delete-btn").forEach((button) => {
+        button.addEventListener("click", (e) => {
+          const bookId = e.target.getAttribute("data-id");
+          deleteBook(bookId);
+        });
+      });
+    };
+
+    // Add Book
+    const addBook = async (book) => {
+      try {
+        const response = await fetch(`${API_URL}/books`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(book),
+        });
+
+        if (!response.ok) throw new Error("Failed to add book");
+
+        showToast("Book added successfully!", "success");
+        fetchBooks(); // Refresh the book list
+      } catch (error) {
+        console.error("Error adding book:", error);
+        showToast("Failed to add book", "error");
+      }
+    };
+
+    // Delete Book
+    const deleteBook = async (id) => {
+      try {
+        const response = await fetch(`${API_URL}/books/${id}`, {
+          method: "DELETE",
+        });
+
+        if (!response.ok) throw new Error("Failed to delete book");
+
+        showToast("Book deleted successfully!", "success");
+        fetchBooks(); // Refresh the book list
+      } catch (error) {
+        console.error("Error deleting book:", error);
+        showToast("Failed to delete book", "error");
+      }
+    };
+
+    // Form Submission Handler
+    document.getElementById("book-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = document.getElementById("book-title").value;
+      const author = document.getElementById("book-author").value;
+
+      if (!title || !author) {
+        showToast("Please fill in all fields", "error");
+        return;
+      }
+
+      addBook({ title, author });
+      e.target.reset(); // Clear the form
+    });
+
+    // Utility Functions
+    const showLoading = () => {
+      document.getElementById("loading").classList.remove("hidden");
+    };
+
+    const hideLoading = () => {
+      document.getElementById("loading").classList.add("hidden");
+    };
+
+    const showToast = (message, type = "info") => {
+      const toast = document.createElement("div");
+      toast.textContent = message;
+      toast.className = `toast ${type === "success" ? "toast-success" : "toast-error"}`;
+      document.body.appendChild(toast);
+
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
+    };
+
+    // Initialize the App
+    fetchBooks();
+  </script>
+</body>
+</html>
